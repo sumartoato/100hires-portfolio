@@ -224,3 +224,6 @@ During this setup I learned how to:
 ✅ Initial Environment Setup Completed
 
 🚀 Ready for Backend Development
+
+## Already tested npm test
+## Please Open http://localhost:3000/api-docs/
