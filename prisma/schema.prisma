@@ -1,0 +1,244 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  DOCTOR
+  NURSE
+  STAFF
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  UNKNOWN
+}
+
+enum VisitStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum PrescriptionStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum ResultStatus {
+  ORDERED
+  PENDING
+  FINAL
+  CANCELLED
+}
+
+model User {
+  id           Int        @id @default(autoincrement())
+  email        String     @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  role         Role       @default(STAFF)
+  active       Boolean    @default(true)
+  doctor       Doctor?
+  auditLogs    AuditLog[] @relation("AuditActor")
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model Patient {
+  id              Int             @id @default(autoincrement())
+  medicalRecordNo String          @unique
+  firstName       String
+  lastName        String
+  dateOfBirth     DateTime
+  gender          Gender          @default(UNKNOWN)
+  phone           String?
+  email           String?
+  address         String?
+  emergencyName   String?
+  emergencyPhone  String?
+  medicalRecords  MedicalRecord[]
+  appointments    Appointment[]
+  visits          MedicalVisit[]
+  prescriptions   Prescription[]
+  labResults      LaboratoryResult[]
+  radiologyReports RadiologyReport[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+}
+
+model Doctor {
+  id               Int              @id @default(autoincrement())
+  userId           Int?             @unique
+  user             User?            @relation(fields: [userId], references: [id])
+  licenseNo        String           @unique
+  firstName        String
+  lastName         String
+  specialty        String
+  phone            String?
+  email            String?
+  active           Boolean          @default(true)
+  appointments     Appointment[]
+  medicalRecords   MedicalRecord[]
+  visits           MedicalVisit[]
+  prescriptions    Prescription[]
+  labResults       LaboratoryResult[]
+  radiologyReports RadiologyReport[]
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+}
+
+model Appointment {
+  id        Int         @id @default(autoincrement())
+  patientId Int
+  doctorId  Int
+  patient   Patient    @relation(fields: [patientId], references: [id])
+  doctor    Doctor     @relation(fields: [doctorId], references: [id])
+  startsAt  DateTime
+  endsAt    DateTime?
+  reason    String?
+  status    VisitStatus @default(SCHEDULED)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+}
+
+model MedicalRecord {
+  id          Int          @id @default(autoincrement())
+  patientId   Int
+  doctorId    Int?
+  patient     Patient      @relation(fields: [patientId], references: [id])
+  doctor      Doctor?      @relation(fields: [doctorId], references: [id])
+  title       String
+  summary     String?
+  allergies   String?
+  diagnoses   Diagnosis[]
+  visits      MedicalVisit[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model MedicalVisit {
+  id              Int            @id @default(autoincrement())
+  patientId        Int
+  doctorId         Int?
+  medicalRecordId  Int?
+  patient          Patient        @relation(fields: [patientId], references: [id])
+  doctor           Doctor?        @relation(fields: [doctorId], references: [id])
+  medicalRecord    MedicalRecord? @relation(fields: [medicalRecordId], references: [id])
+  chiefComplaint   String?
+  notes            String?
+  status           VisitStatus    @default(SCHEDULED)
+  visitedAt        DateTime       @default(now())
+  prescriptions    Prescription[]
+  labResults       LaboratoryResult[]
+  radiologyReports RadiologyReport[]
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+}
+
+model Diagnosis {
+  id              Int           @id @default(autoincrement())
+  medicalRecordId Int
+  medicalRecord   MedicalRecord @relation(fields: [medicalRecordId], references: [id])
+  code            String?
+  description     String
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model Medicine {
+  id            Int                 @id @default(autoincrement())
+  name          String
+  genericName   String?
+  strength      String?
+  form          String?
+  prescriptions PrescriptionItem[]
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+}
+
+model Prescription {
+  id             Int                 @id @default(autoincrement())
+  patientId       Int
+  doctorId        Int?
+  medicalVisitId  Int?
+  patient         Patient             @relation(fields: [patientId], references: [id])
+  doctor          Doctor?             @relation(fields: [doctorId], references: [id])
+  medicalVisit    MedicalVisit?       @relation(fields: [medicalVisitId], references: [id])
+  status          PrescriptionStatus  @default(ACTIVE)
+  instructions    String?
+  items           PrescriptionItem[]
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+}
+
+model PrescriptionItem {
+  id             Int          @id @default(autoincrement())
+  prescriptionId Int
+  medicineId     Int?
+  prescription   Prescription @relation(fields: [prescriptionId], references: [id])
+  medicine       Medicine?    @relation(fields: [medicineId], references: [id])
+  medicineName   String
+  dosage         String
+  frequency      String
+  duration       String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model LaboratoryResult {
+  id             Int          @id @default(autoincrement())
+  patientId       Int
+  doctorId        Int?
+  medicalVisitId  Int?
+  patient         Patient      @relation(fields: [patientId], references: [id])
+  doctor          Doctor?      @relation(fields: [doctorId], references: [id])
+  medicalVisit    MedicalVisit? @relation(fields: [medicalVisitId], references: [id])
+  testName        String
+  result          String?
+  unit            String?
+  referenceRange  String?
+  status          ResultStatus @default(ORDERED)
+  resultedAt      DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+}
+
+model RadiologyReport {
+  id             Int          @id @default(autoincrement())
+  patientId       Int
+  doctorId        Int?
+  medicalVisitId  Int?
+  patient         Patient      @relation(fields: [patientId], references: [id])
+  doctor          Doctor?      @relation(fields: [doctorId], references: [id])
+  medicalVisit    MedicalVisit? @relation(fields: [medicalVisitId], references: [id])
+  studyType       String
+  findings        String?
+  impression      String?
+  status          ResultStatus @default(ORDERED)
+  reportedAt      DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  actorId   Int?
+  actor     User?    @relation("AuditActor", fields: [actorId], references: [id])
+  action    String
+  entity    String
+  entityId  String?
+  metadata  Json?
+  ipAddress String?
+  createdAt DateTime @default(now())
+}
